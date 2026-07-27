@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Soi Đèn Pin Tìm Chữ</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #111;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            cursor: none;
+        }
+        /* Lớp phủ bóng tối bóng đêm */
+        #flashlight-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: rgba(0,0,0,1);
+            z-index: 10;
+        }
+        #content-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+        }
+        #toggle-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background-color: #fff;
+            border: none;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        /* Phần chữ ẩn - Chuyển chữ thành màu đen để nổi bật trên nền đèn pin trắng */
+        #secret-text {
+            position: absolute;
+            color: #000;
+            font-size: 28px;
+            font-weight: bold;
+            text-align: center;
+            white-space: nowrap;
+            padding: 10px;
+        }
+        .distorted {
+            transform: skewX(-25deg) skewY(12deg) scaleY(1.4);
+            letter-spacing: -3px;
+            filter: blur(0.6px);
+        }
+        #input-panel {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        #answer-input {
+            width: 400px;
+            padding: 15px;
+            font-size: 16px;
+            border: 2px solid #fff;
+            border-radius: 5px;
+            background-color: #000;
+            color: #fff;
+            text-align: center;
+        }
+        #answer-input::placeholder {
+            color: #aaa;
+        }
+        #next-btn {
+            padding: 10px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #fff;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: none;
+        }
+        .spider {
+            position: absolute;
+            font-size: 30px;
+            pointer-events: none;
+            transition: all 0.5s linear;
+            z-index: 4;
+        }
+        #victory-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #ffc0cb 0%, #ffffff 100%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            text-align: center;
+        }
+        #victory-box {
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 3px solid #ffb6c1;
+        }
+        #victory-text {
+            font-size: 32px;
+            color: #d147a3;
+            font-weight: bold;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <button id="toggle-btn">🔦</button>
+        <div id="flashlight-overlay"></div>
+        <div id="content-layer">
+            <div id="secret-text"></div>
+        </div>
+        <div id="input-panel">
+            <input type="text" id="answer-input" placeholder="ĐIỀN CHỮ MÀ BẠN SOI THẤY!" autocomplete="off">
+            <button id="next-btn">TIẾP</button>
+        </div>
+    </div>
+
+    <div id="victory-screen">
+        <div id="victory-box">
+            <p id="victory-text">Chúc mừng nhé! Bạn vượt qua hết rồi!! Thật giỏi 🐧👏🏻</p>
+        </div>
+    </div>
+
+    <script>
+        const stages = [
+            { text: "HELLO! ĐÂY MỚI CHỈ LÀ BẮT ĐẦU THUI :3", answer: "HELLO! ĐÂY MỚI CHỈ LÀ BẮT ĐẦU THUI :3", distorted: false, spiders: false },
+            { text: "Ồ, BẠN VẪN TIẾP TỤC À? ĐÂY VẪN CHỈ LÀ BẮT ĐẦU!!", answer: "Ồ, BẠN VẪN TIẾP TỤC À? ĐÂY VẪN CHỈ LÀ BẮT ĐẦU!!", distorted: false, spiders: true },
+            { text: "OH OH BẠN THẬT CỐ GẮNG ĐÓ, MÀN SAU LÀ MÀN CUỐI CÙNG, NÓ SẼ KHÓ ĐẤY! CỐ LÊN NÀO 🐧👍🏻", answer: "OH OH BẠN THẬT CỐ GẮNG ĐÓ, MÀN SAU LÀ MÀN CUỐI CÙNG, NÓ SẼ KHÓ ĐẤY! CỐ LÊN NÀO 🐧👍🏻", distorted: false, spiders: false },
+            { text: "BANTHATCOGANGDO10101", answer: "BANTHATCOGANGDO10101", distorted: true, spiders: false }
+        ];
+
+        let currentStage = 0;
+        let isLightOn = false;
+        let mouseX = 0;
+        let mouseY = 0;
+        let spiderInterval;
+
+        const container = document.getElementById('game-container');
+        const overlay = document.getElementById('flashlight-overlay');
+        const toggleBtn = document.getElementById('toggle-btn');
+        const secretText = document.getElementById('secret-text');
+        const inputPanel = document.getElementById('input-panel');
+        const answerInput = document.getElementById('answer-input');
+        const nextBtn = document.getElementById('next-btn');
+        const contentLayer = document.getElementById('content-layer');
+        const victoryScreen = document.getElementById('victory-screen');
+
+        toggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isLightOn = !isLightOn;
+            updateFlashlight();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            updateFlashlight();
+            checkLightOnText();
+        });
+
+        // ĐÃ CẬP NHẬT: Quầng sáng đèn pin đổi sang màu trắng rực rỡ (rgba 255,255,255)
+        function updateFlashlight() {
+            if (isLightOn) {
+                overlay.style.background = `radial-gradient(circle 120px at ${mouseX}px ${mouseY}px, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.7) 50%, rgba(0, 0, 0, 0.98) 100%)`;
+                container.style.cursor = 'none';
+            } else {
+                overlay.style.background = 'rgba(0,0,0,1)';
+                container.style.cursor = 'default';
+            }
+        }
+
+        function loadStage(stageNum) {
+            document.querySelectorAll('.spider').forEach(s => s.remove());
+            clearInterval(spiderInterval);
+
+            if (stageNum >= stages.length) {
+                victoryScreen.style.display = 'flex';
+                return;
+            }
+
+            const data = stages[stageNum];
+            secretText.innerText = data.text;
+            
+            if (data.distorted) {
+                secretText.classList.add('distorted');
+            } else {
+                secretText.classList.remove('distorted');
+            }
+
+            const maxX = window.innerWidth - 650;
+            const maxY = window.innerHeight - 300;
+            secretText.style.left = Math.max(50, Math.floor(Math.random() * maxX)) + 'px';
+            secretText.style.top = Math.max(100, Math.floor(Math.random() * maxY)) + 'px';
+
+            inputPanel.style.display = 'none';
+            nextBtn.style.display = 'none';
+            answerInput.value = '';
+
+            if (data.spiders) {
+                spawnSpiders();
+            }
+        }
+
+        function checkLightOnText() {
+            if (!isLightOn || currentStage >= stages.length) return;
+
+            const rect = secretText.getBoundingClientRect();
+            const textCenterX = rect.left + rect.width / 2;
+            const textCenterY = rect.top + rect.height / 2;
+            const distance = Math.hypot(mouseX - textCenterX, mouseY - textCenterY);
+
+            if (distance < 150) {
+                inputPanel.style.display = 'flex';
+            }
+        }
+
+        answerInput.addEventListener('input', () => {
+            const currentAnswer = stages[currentStage].answer;
+            if (answerInput.value.trim() === currentAnswer) {
+                nextBtn.style.display = 'block';
+            } else {
+                nextBtn.style.display = 'none';
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentStage++;
+            loadStage(currentStage);
+        });
+
+        function spawnSpiders() {
+            for (let i = 0; i < 5; i++) {
+                const spider = document.createElement('div');
+                spider.className = 'spider';
+                spider.innerText = '🕷️';
+                spider.style.left = Math.random() * window.innerWidth + 'px';
+                spider.style.top = Math.random() * window.innerHeight + 'px';
+                contentLayer.appendChild(spider);
+            }
+
+            spiderInterval = setInterval(() => {
+                document.querySelectorAll('.spider').forEach(spider => {
+                    spider.style.left = Math.random() * (window.innerWidth - 40) + 'px';
+                    spider.style.top = Math.random() * (window.innerHeight - 40) + 'px';
+                });
+            }, 800);
+        }
+
+        loadStage(currentStage);
